@@ -1,0 +1,32 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mern-backend
+    env_file:
+      - .env
+    # environment:
+    #   MONGODB_URI: ${MONGODB_URI}
+    ports:
+      - "5050:5050"
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"
+    networks:
+      - mern-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: mern-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - mern-net
+
+networks:
+  mern-net:
+    external: true

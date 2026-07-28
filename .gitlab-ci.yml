@@ -1,0 +1,47 @@
+stages:
+  - test
+  - deploy
+
+test-compose-files:
+  stage: test
+  tags:
+    - myrunner
+  script:
+    - echo "Testing files..."
+
+deploy-to-prod:
+  stage: deploy
+  needs:
+    - test-compose-files
+  tags:
+    - myrunner
+  before_script:
+    - echo "$ENV_PRODUCTION"> .env.production
+  script:
+    - echo "Deploying to production server..."
+
+    # Stop old deployment (if exists)
+    - |
+        ssh $DEPLOY_USER@$DEPLOY_HOST "
+        if [ -d '$DEPLOY_PATH' ]; then
+          cd '$DEPLOY_PATH'
+          docker compose --env-file .env.production -f docker-compose.prod.yml down || true
+          cd
+          rm -rf '$DEPLOY_PATH'
+        fi
+        "
+
+    # Create fresh deployment directory
+    - ssh $DEPLOY_USER@$DEPLOY_HOST "mkdir -p '$DEPLOY_PATH'"
+
+    # Copy application files
+    - scp -r ./* .env.production $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH
+
+    # Build & start containers
+    - |
+        ssh $DEPLOY_USER@$DEPLOY_HOST "
+        cd '$DEPLOY_PATH'
+        docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+        "
+
+    - echo "Deployment completed."
